@@ -28,7 +28,7 @@ export const ROUTES = {
   'board.list':         { method: 'GET',    path: '/api/board',             scope: 'pid',  min: 'viewer',  pass: ['archived'] },
   'board.move':         { method: 'POST',   path: '/api/board',             scope: 'card', min: 'manager', action: 'move' },
   'board.send':         { method: 'POST',   path: '/api/board',             scope: 'card', min: 'manager', action: 'send-to-schedule' },
-  'content.list':       { method: 'GET',    path: '/api/content',           scope: 'pid',  min: 'viewer',  pass: ['filter', 'q', 'limit'] },
+  'content.list':       { method: 'GET',    path: '/api/content',           scope: 'pid',  min: 'viewer',  pass: ['filter', 'q', 'limit', 'from', 'to'] },
   'content.get':        { method: 'GET',    path: '/api/content',           scope: 'post', min: 'viewer' },
   'content.approve':    { method: 'POST',   path: '/api/content',           scope: 'post', min: 'manager', action: 'approve' },
   'content.reject':     { method: 'POST',   path: '/api/content',           scope: 'post', min: 'manager', action: 'reject' },
