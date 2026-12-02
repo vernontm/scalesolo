@@ -275,6 +275,12 @@ export default async function handler(req, res) {
       // green-pill scheduled rows.
       if (filter === 'calendar')  where += '&or=(and(status.in.(scheduled,posted),scheduled_datetime.not.is.null),and(status.eq.draft,approval_status.eq.pending,scheduled_datetime.not.is.null))'
       if (filter === 'approvals') where += '&approval_status=eq.pending'
+      // Optional window on scheduled_datetime, so a month view asks for that
+      // month instead of the oldest 200 rows (which leave recent months empty
+      // on a busy brand). Only well-formed timestamps are accepted.
+      const okTs = (v) => /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/.test(String(v || ''))
+      if (okTs(req.query.from)) where += `&scheduled_datetime=gte.${encodeURIComponent(req.query.from)}`
+      if (okTs(req.query.to)) where += `&scheduled_datetime=lt.${encodeURIComponent(req.query.to)}`
       // Title search, so a caller who knows a post by name does not have to
       // know its id. The characters stripped below are the ones that would
       // otherwise break out of the PostgREST filter value.
