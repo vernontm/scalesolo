@@ -29,7 +29,8 @@ function isAllowedOrigin(origin) {
   if (ALLOWED_ORIGINS.includes(origin)) return true
   try {
     const u = new URL(origin)
-    if (u.hostname.endsWith('.vercel.app')) return true
+    // Only this project's previews, not any site someone deploys on vercel.app.
+    if (u.protocol === 'https:' && u.hostname.endsWith('.vercel.app') && u.hostname.startsWith('scalesolo')) return true
   } catch {}
   return false
 }
