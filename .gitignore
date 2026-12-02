@@ -31,3 +31,11 @@ scripts/sfx/
 
 .vercel
 .env*.local
+
+# Outreach lists and logs hold real people's emails; never commit them.
+scripts/*recipients*.json
+scripts/*-state.json
+scripts/*sent-log*
+scripts/followup-queue.txt
+scripts/*.csv
+scripts/leadgen/*.json

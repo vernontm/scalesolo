@@ -307,14 +307,16 @@ export default async function handler(req) {
 
 // ── helpers ────────────────────────────────────────────────────────────────
 function corsHeaders(req) {
-  const allowed = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)
+  const envAllowed = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)
+  // Unset means our own site only, never any origin.
+  const allowed = envAllowed.length ? envAllowed : ['https://www.scalesolo.ai', 'https://scalesolo.ai']
   const origin = req.headers.get('origin')
   const h = {
     'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Client-Info',
   }
-  if (origin && (!allowed.length || allowed.includes(origin))) {
+  if (origin && allowed.includes(origin)) {
     h['Access-Control-Allow-Origin'] = origin
     h['Vary'] = 'Origin'
   }
