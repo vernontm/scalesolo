@@ -3,6 +3,8 @@
 //   POST /api/integrations?op=overview   token.pid=<brand>      -> one brand's status summary
 //   POST /api/integrations?op=clients     token.pid="*" (admin)  -> all brands + sync status
 //   POST /api/integrations?op=act         token.act=<action>     -> a role-gated write
+//   POST /api/integrations?op=proxy       token.act=proxy:<route> -> one Board / Schedule call
+//                                          (see api/_lib/vtm-proxy.js for the routes)
 //
 // Auth is a signed token in the Authorization header (see api/_lib/vtm-integration.js).
 // The acting VTM user's role is inside that token; ScaleSolo re-checks role ->
@@ -11,6 +13,7 @@
 
 import { setCors, supaFetch, isUuid, fmtErr } from './_lib/supabase.js'
 import { verifyToken, canRead, canDo, audit, isConfigured, PHASE2_ACTIONS } from './_lib/vtm-integration.js'
+import { proxy } from './_lib/vtm-proxy.js'
 
 const STAGES = ['raw', 'editing', 'in_review', 'needs_revisions', 'approved', 'scheduled']
 const APPROVED_STAGES = new Set(['approved', 'scheduled'])
@@ -303,10 +306,21 @@ export default async function handler(req, res) {
       await audit(supaFetch, { actorId: claims.aid, role: claims.role, action, profileId: isUuid(claims.pid) ? claims.pid : (out.profile_id || null), targetId: out.target_id || out.card_id || out.profile_id || null, result: 'ok' })
       return res.status(200).json(out)
     }
-    return res.status(400).json({ error: 'Unknown op. Use overview, clients, or act.' })
+    if (op === 'proxy') {
+      const out = await proxy(claims, body)
+      // Pay rates are management information; only an admin token sees them.
+      if (body.route === 'board.list' && claims.role !== 'admin') {
+        for (const c of out.data?.cards || []) delete c.pay_rate
+      }
+      if (out.write) {
+        await audit(supaFetch, { actorId: claims.aid, role: claims.role, action: String(claims.act), profileId: claims.pid, targetId: out.target, result: out.status < 400 ? 'ok' : 'error', meta: out.status < 400 ? null : { status: out.status } })
+      }
+      return res.status(out.status).json(out.data ?? {})
+    }
+    return res.status(400).json({ error: 'Unknown op. Use overview, clients, act, or proxy.' })
   } catch (e) {
     // Record failed writes for the audit trail.
-    if (op === 'act') {
+    if (op === 'act' || op === 'proxy') {
       await audit(supaFetch, { actorId: claims.aid, role: claims.role, action: String(claims.act || body.action || ''), profileId: claims.pid, result: 'error', meta: { message: fmtErr(e) } })
     }
     return res.status(e.status || 500).json({ error: fmtErr(e), ...(e.code ? { code: e.code } : {}) })
