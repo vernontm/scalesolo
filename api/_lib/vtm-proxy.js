@@ -38,6 +38,9 @@ export const ROUTES = {
   'content.delete':     { method: 'DELETE', path: '/api/content',           scope: 'post', min: 'admin' },
   'content.slots':      { method: 'GET',    path: '/api/content/next-slots', scope: 'pid', min: 'viewer',  pass: ['count'] },
   'social.profile':     { method: 'GET',    path: '/api/social/profiles',   scope: 'pid',  min: 'viewer' },
+  // The brands the owner account can open, for the CRM's picker. Answered
+  // here rather than forwarded, and the one route not tied to a brand.
+  'brands.mine':        { local: true, scope: 'none', min: 'admin' },
 }
 
 function fail(status, message, code) {
@@ -49,6 +52,18 @@ async function ownerOf(table, id) {
   return rows?.[0]?.profile_id || null
 }
 
+// Brands the ScaleSolo owner has access to. ScaleSolo hosts other people's
+// brands too, and the CRM has no business listing those.
+async function ownerBrands() {
+  const owner = process.env.SCALESOLO_USER_ID
+  if (!owner) throw fail(503, 'Proxy is not configured', 'not_configured')
+  const access = await supaFetch(`profile_access?user_id=eq.${owner}&select=profile_id,role`) || []
+  const ids = access.map(a => a.profile_id).filter(isUuid)
+  if (!ids.length) return []
+  const rows = await supaFetch(`profiles?id=in.(${ids.join(',')})&select=id,business_name,uploadpost_platforms&order=business_name.asc`) || []
+  return rows.map(b => ({ profile_id: b.id, business_name: b.business_name, connected_platforms: Array.isArray(b.uploadpost_platforms) ? b.uploadpost_platforms.filter(Boolean) : [] }))
+}
+
 // Forward one call. `claims` are the verified token claims; `req` is what the
 // CRM sent: { route, id?, query?, body? }.
 export async function proxy(claims, reqBody) {
@@ -57,6 +72,7 @@ export async function proxy(claims, reqBody) {
   if (!r) throw fail(400, `Unknown route "${key}"`, 'unknown_route')
   if (claims.act !== `proxy:${key}`) throw fail(403, 'Token was not minted for this route', 'route_mismatch')
   if ((RANK[claims.role] ?? -1) < RANK[r.min]) throw fail(403, `Role "${claims.role}" cannot use ${key}`, 'role')
+  if (key === 'brands.mine') return { status: 200, data: { brands: await ownerBrands() }, write: false, target: null }
   if (!isUuid(claims.pid)) throw fail(400, 'Token is not scoped to a brand')
 
   const qs = new URLSearchParams()
